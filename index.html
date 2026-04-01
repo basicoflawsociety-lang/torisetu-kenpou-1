@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>法社会の基礎 2026 - MAGI SYSTEM Ver 15.5</title>
+    <style>
+        :root {
+            --nerv-orange: #ff6600;
+            --nerv-red: #cc0000;
+            --nerv-black: #080808;
+            --nerv-gray: #1e1e1e;
+            --text-light: #eeeeee;
+            --text-muted: #bbbbbb;
+        }
+
+        body {
+            background-color: var(--nerv-black);
+            color: var(--nerv-orange);
+            font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+            margin: 0; padding: 0;
+            display: flex; flex-direction: column;
+            height: 100vh; overflow: hidden;
+        }
+
+        body::before {
+            content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="30" height="26"><path d="M7.5 0L22.5 0L30 13L22.5 26L7.5 26L0 13Z" fill="none" stroke="rgba(255,102,0,0.02)" stroke-width="1"/></svg>');
+            z-index: -1;
+        }
+
+        header { background: var(--nerv-black); border-bottom: 2px solid var(--nerv-orange); padding: 12px; text-align: center; flex-shrink: 0; }
+        .system-status { font-size: 0.7rem; letter-spacing: 3px; font-family: monospace; }
+
+        nav { display: flex; overflow-x: auto; background: var(--nerv-gray); border-bottom: 2px solid var(--nerv-orange); flex-shrink: 0; }
+        .tab-btn {
+            background: transparent; border: none; color: var(--nerv-orange); padding: 14px 18px;
+            cursor: pointer; white-space: nowrap; font-weight: bold; border-right: 1px solid rgba(255,102,0,0.2); font-size: 0.85rem;
+        }
+        .tab-btn.active { background: var(--nerv-orange); color: black; }
+
+        main { flex-grow: 1; overflow-y: auto; padding: 25px; position: relative; }
+        .phase-content { display: none; max-width: 850px; margin: 0 auto; animation: fadeIn 0.4s ease-out; }
+        .phase-content.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        h2 { border-left: 6px solid var(--nerv-red); padding: 8px 15px; font-size: 1.3rem; background: rgba(255,102,0,0.1); margin: 0 0 20px 0; color: white; }
+        .text-block { line-height: 1.9; color: var(--text-light); margin-bottom: 25px; font-size: 1rem; }
+        .text-block strong { color: var(--nerv-orange); font-weight: 900; }
+
+        /* MAGI SCAN 演出 */
+        .case-display-area { position: relative; background: #000; border: 2px solid var(--nerv-orange); padding: 25px; min-height: 400px; overflow: hidden; }
+        #case-text-container { color: #555; white-space: pre-wrap; line-height: 2.0; font-size: 0.95rem; }
+        .highlight-active { color: #fff !important; text-shadow: 0 0 10px var(--nerv-orange); font-weight: bold; }
+        .highlight-mark { background: rgba(255, 102, 0, 0.4); color: #fff !important; }
+        .cursor { display: inline-block; width: 12px; height: 1.2em; background: var(--nerv-orange); vertical-align: middle; }
+
+        .override-panel { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: rgba(0,0,0,0.85); z-index: 10; display: none; }
+        .step-card { width: 85%; background: #111; border: 2px solid var(--nerv-orange); margin: 10px 0; padding: 18px; transform: scale(0); transition: 0.5s cubic-bezier(0.18, 0.89, 0.32, 1.28); }
+        .step-card.show { transform: scale(1); }
+        .step-label { color: black; background: var(--nerv-orange); font-weight: bold; padding: 3px 12px; font-size: 0.8rem; display: inline-block; margin-bottom: 8px; }
+
+        #final-overlay, #history-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--nerv-red); z-index: 30; 
+            display: none; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+            color: white; border: 12px double white; box-sizing: border-box;
+        }
+
+        /* 操作型演習 */
+        .line { padding: 12px; margin: 10px 0; border: 1px solid var(--nerv-orange); cursor: pointer; color: #fff; transition: 0.2s; background: rgba(255,102,0,0.05); }
+        .line:hover { background: rgba(255,102,0,0.15); }
+        .selected { border: 2px solid #fff; background: rgba(255,102,0,0.3); }
+        .correct { background: #006400 !important; border-color: #00ff00 !important; color: #fff; }
+        .wrong { background: #8b0000 !important; border-color: #ff0000 !important; color: #fff; }
+        .menu-box { margin-top: 15px; padding: 15px; background: #222; border: 1px dashed var(--nerv-orange); }
+        .drill-btn { margin: 5px; padding: 8px 15px; background: #000; color: var(--nerv-orange); border: 1px solid var(--nerv-orange); cursor: pointer; font-weight: bold; }
+        .drill-btn:hover { background: var(--nerv-orange); color: #000; }
+        #summary-input { width: 100%; height: 80px; margin-top: 20px; background: #000; color: #fff; border: 1px solid var(--nerv-orange); padding: 10px; box-sizing: border-box; font-size: 1rem; }
+        #summaryResult { margin-top: 10px; font-family: monospace; color: #0f0; white-space: pre-wrap; font-size: 0.9rem; }
+
+        /* 実例・アジェンダ・法律 */
+        .action-btn { background: #222; border: 1px solid var(--nerv-orange); color: var(--nerv-orange); padding: 15px; cursor: pointer; width: 100%; margin: 10px 0; text-align: left; font-weight: bold; font-size: 1rem; transition: 0.2s; }
+        .action-btn:hover { background: var(--nerv-orange); color: black; }
+        .agenda-content { display: none; background: #111; border: 1px solid #444; padding: 20px; margin-top: 5px; font-size: 0.95rem; color: #ddd; border-left: 4px solid var(--nerv-orange); line-height: 1.8; white-space: pre-wrap; }
+        .law-scroll-box { background: #fdfdfd; color: #111; padding: 40px; border-radius: 2px; font-family: 'Sawarabi Mincho', serif; box-shadow: inset 0 0 10px rgba(0,0,0,0.1); text-align: left; }
+        .law-scroll-box h3 { text-align: center; border-bottom: 2px solid #111; padding-bottom: 10px; margin-top: 0; }
+        .law-clause { margin-bottom: 20px; }
+        .law-clause-title { font-weight: bold; display: block; border-bottom: 1px solid #ccc; margin-bottom: 5px; }
+
+        .timer-panel { background: rgba(204,0,0,0.15); border: 2px solid var(--nerv-red); padding: 25px; text-align: center; margin: 20px 0; }
+        #cost-display { font-size: 3.2rem; color: var(--nerv-red); font-family: monospace; }
+        .calc-basis { background: #000; border: 1px solid var(--nerv-orange); padding: 18px; font-family: monospace; font-size: 0.85rem; color: #00ff00; line-height: 1.6; text-align: left; }
+
+        footer { background: var(--nerv-black); border-top: 2px solid var(--nerv-orange); padding: 8px; text-align: center; font-size: 0.65rem; color: var(--text-muted); }
+        .warning-stripe { background: repeating-linear-gradient(-45deg, #000, #000 10px, var(--nerv-orange) 10px, var(--nerv-orange) 20px); height: 12px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="system-status">MAGI SYSTEM Ver 15.5 : FULL INTEGRITY RESTORED / NO OMISSION / NO MODIFICATION</div>
+    <h1>法社会の基礎 2026</h1>
+</header>
+
+<div class="warning-stripe"></div>
+
+<nav id="tabs">
+    <button class="tab-btn active" onclick="showPhase(1)">第01段階: 形態</button>
+    <button class="tab-btn" onclick="showPhase(2)">第02段階: LMS</button>
+    <button class="tab-btn" onclick="showPhase(3)">第03段階: 勉強法</button>
+    <button class="tab-btn" onclick="showPhase(4)">第04段階: 法学は要約</button>
+    <button class="tab-btn" onclick="showPhase(5)">第05段階: 操作型演習</button>
+    <button class="tab-btn" onclick="showPhase(6)">第06段階: 評価</button>
+    <button class="tab-btn" onclick="showPhase(7)">第07段階: 事例</button>
+    <button class="tab-btn" onclick="showPhase(8)">第08段階: マナー</button>
+    <button class="tab-btn" onclick="showPhase(9)">第09段階: 要望</button>
+</nav>
+
+<main>
+    <div id="phase1" class="phase-content active">
+        <h2>（１）講義の実施形態について</h2>
+        <div class="text-block">
+            <ul>
+                <li>原則対面です。</li>
+                <li>講義レジュメやアーカイブ動画をLMSにUPします。</li>
+                <li>出席評価はしません。（ただし、リアクションペーパー送信有り）</li>
+                <li>以上のことから、履修者の皆さんにとっては事実上のハイフレックス型講義となるでしょう。</li>
+                <li>講義のお知らせ発信は、LMSとLINEを利用します。</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="phase2" class="phase-content">
+        <h2>（２）ＬＭＳ等の利用について</h2>
+        <div class="text-block">
+            <strong>【評価条件判定としての利用】</strong><br>
+            評価条件：８回以上の受講<br>
+            判定方法：RPの送信（今のところレスポンの利用を予定）<br><br>
+            <strong>【質問・意見・要望など】</strong><br>
+            LINE・レスポン・ｍａｎａｂａすべての利用<br><br>
+            <strong>【講義資料・アーカイブ・試験】</strong><br>
+            Manabaを利用
+        </div>
+    </div>
+
+    <div id="phase3" class="phase-content">
+        <h2>（３）法学というモノの勉強方法</h2>
+        <div class="text-block">
+            <ul>
+                <li>法は文章、判例は文章、事件はナマモノ。</li>
+                <li>文章読解が必要になります。苦手な人は兎に角、読むこと、書くことを意識してください。</li>
+                <li>センスと慣れ、複数条件の処理、パラレルな思考を意識すること。</li>
+                <li>基本的には、論理的に考えることが最も重要。定義（原則）ってのも大事です。</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="phase4" class="phase-content">
+        <h2>第04段階：法学は要約：MAGI 要約解析</h2>
+        <div class="case-display-area">
+            <div id="case-text-container"></div>
+            <div id="override-layer" class="override-panel">
+                <div id="card1" class="step-card"><span class="step-label">手順１：事実</span><div style="color:white; font-size:0.9rem;">国家Yが採用時に思想調査を実施し、虚偽申告を理由に不採用とした</div></div>
+                <div id="card2" class="step-card"><span class="step-label">手順２：論点</span><div style="color:white; font-size:0.9rem;">思想・信条による不利益取扱いは許されるか</div></div>
+                <div id="card3" class="step-card"><span class="step-label">手順３：結論</span><div style="color:white; font-size:0.9rem;">思想信条を理由とする解雇は違憲の可能性</div></div>
+            </div>
+            <div id="final-overlay">
+                <div style="font-size:1.5rem; letter-spacing: 5px; border-bottom: 2px solid white; margin-bottom: 20px;">MAGI SCAN COMPLETE</div>
+                <p id="final-summary-text" style="padding:0 30px; font-size:1.3rem; line-height:1.6;">「国営放送Y（国家）が国民Xの思想信条を理由として解雇した。これは違法（違憲）か？」</p>
+                <button class="tab-btn" style="background:white; color:red; margin-top:25px;" onclick="resetScan()">RE-SCAN</button>
+            </div>
+        </div>
+        <button id="scan-start-btn" class="action-btn" style="text-align:center; background:var(--nerv-red); color:white;" onclick="startMagiScan()">MAGI THINKING PROCESS START</button>
+    </div>
+
+    <div id="phase5" class="phase-content">
+        <h2>第05段階：操作型 要約演習</h2>
+        <div id="drill-text"></div>
+        <div id="drill-menu" style="display:none" class="menu-box">
+            <p style="margin-top:0; font-weight:bold;">分類を選択（MAGI CATEGORIZATION）:</p>
+            <button class="drill-btn" onclick="answerDrill('fact')">事実</button>
+            <button class="drill-btn" onclick="answerDrill('issue')">論点</button>
+            <button class="drill-btn" onclick="answerDrill('rule')">規範</button>
+            <button class="drill-btn" onclick="answerDrill('app')">あてはめ</button>
+            <button class="drill-btn" onclick="answerDrill('conclusion')">結論</button>
+        </div>
+        <div id="drill-result" style="margin-top:15px; font-size:1.2rem; font-weight:bold;"></div>
+
+        <h3 style="margin-top:30px; border-bottom:1px solid var(--nerv-orange);">最終要約（一文に集約）</h3>
+        <textarea id="summary-input" placeholder="一文で要約せよ"></textarea>
+        <button class="drill-btn" style="width:100%; height:45px; margin-top:10px;" onclick="evaluateSummary()">MAGI 判定開始</button>
+        <div id="summaryResult"></div>
+    </div>
+
+    <div id="phase6" class="phase-content">
+        <h2>（４）評価について</h2>
+        <div class="text-block">
+            いまのところ<br>
+            <strong>【原則】</strong>期末試験１００点満点一発勝負です。<br>
+            <strong>【例外】</strong>皆さんの希望によっては、中間試験やレポート実施をします。<br>
+            <strong>【例外中の例外】</strong>ジェノサイドが起こりそうな場合、救済措置を実施します。 ＊ジェノサイドの定義は応相談。<br>
+            <hr style="border-color:var(--nerv-orange); border-style:dashed; margin:20px 0;">
+            <ul>
+                <li>すべての評価対象はオンラインで実施します。</li>
+                <li>試験ではすべての配付資料等の参照を許可します。</li>
+                <li>伝統的に試験時間は１時間。</li>
+                <li>相当量のある配付資料＋制限時間という条件下でピンポイントに回答を見つける作業がご自身に可能か否かという<strong>合理的かつ客観的視点</strong>を忘れないこと！！</li>
+            </ul>
+            <div style="background:var(--nerv-red); color:white; padding:15px; text-align:center; font-weight:bold; border:2px solid white; font-size:1.1rem;">
+                結論、皆さんの『やる気』次第でどうとでもなる。
+            </div>
+        </div>
+    </div>
+
+    <div id="phase7" class="phase-content">
+        <div id="history-overlay">
+            <h1 style="font-size:3rem; border:6px solid white; padding:20px; font-weight:900;">事実確認</h1>
+            <p style="font-size:1.8rem; margin-top:25px; letter-spacing:2px;">期末試験は閣法通り実施された</p>
+        </div>
+
+        <h2>評価形態の変更実例（2024年度アーカイブ）</h2>
+        <div class="text-block">
+            2024年度、履修学生から『クラス内閣総理大臣』の立候補を募りました。その際、<strong>「履修生のGPA平均点向上」</strong>を公約に掲げた<strong>『タイマンゼミアカメガネ』</strong>氏が、圧倒的な支持を得て内閣総理大臣に選出されました。<br><br>
+            その後、アカメガネ内閣は「三本の矢」を中心としたマニフェストを発表。さらに、試験実施方法等を定める具体的ルールを<strong>「閣法（期末試験法）」</strong>として提出し、議会（クラス全体）での承認を経て、実際の試験に適用されました。
+        </div>
+
+        <button class="action-btn" onclick="toggleAgenda('agenda1')">▶ アカメガネ内閣アジェンダ（マニフェスト全文）を表示</button>
+        <div id="agenda1" class="agenda-content">l 内閣総理大臣立候補者として、「履修生のGPA平均点向上」こそがいきつかなければならないただ一つの結末であると考えます。 
+l タイマンゼミアカメガネ内閣は、先生に対して「三本の矢」を放つことで、この課題にチャレンジしていきます。
+l 一本目に放つ矢は、「論述問題の採点基準の軟化」です。
+l 二本目に放つ矢は、「選択問題の選択肢の最低限化」です。
+l 三本目に放つ矢は、「ボーナス問題の加点式採点」です。
+現代は多様性の時代です。誰一人取り残されることのない試験環境の構築、柔軟な発想や身につけた基礎を直接成績に反映することで自らの力に自信をつけ、社会で存在感を発揮できる人材となろうではありませんか。 ―おわり―</div>
+
+        <button class="action-btn" onclick="toggleAgenda('law1')">▶ アカメガネ内閣「期末試験法」を表示</button>
+        <div id="law1" class="agenda-content">
+            <div class="law-scroll-box">
+                <h3>期末試験実施関連法</h3>
+                <div class="law-clause">
+                    <span class="law-clause-title">第１条（理念及び目的）</span>
+                    ① この法律は、2024年度「法社会の基礎」期末試験の実施に関し、受講生の正当な権利を保障し、学修成果を最大限に引き出すことを目的とする。<br>
+                    ② 期末試験、およびその評価に関し、この試験に携わる全ての者は、履修生のGPA平均点向上を目指すものとする。
+                </div>
+                <div class="law-clause">
+                    <span class="law-clause-title">第 2条（実施方法等）</span>
+                    ① 試験は対面形式により実施する。資料の持ち込みは一切を自由とする。<br>
+                    ② 試験時間は60分とする。<br>
+                    ③ 期末試験は50 点満点+ボーナス問題による加点10点とする。<br>
+                    ④ 出題形式は、選択式問題および論述式問題の併用とする。<br>
+                    ⑤ 選択式問題については、正解が明確なものに限り、部分点は認めない。<br>
+                    ⑥ 論述式問題については、論理の展開および根拠の提示を重視して採点する。<br>
+                    ⑦ 試験中の不正行為が発覚した場合、当該学生の全科目の成績を無効とする。<br>
+                    ⑧ 中間試験と期末試験の素点とボーナスの点数を加算し、成績評価とする。
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="phase8" class="phase-content">
+        <h2>（５）その他のマナー（権利義務関係）</h2>
+        <div class="text-block">
+            <strong>【法学の講義らしくいってみよう】</strong><br>
+            学生諸君それぞれ各自は憲法２６条に保障された「教育を受ける権利」、それに基づく「学習権」を行使していることになる。これは、大学に授業料その他を支払うことによって実現されている。一方で大学は、皆さんに対して良好な研究・学習環境を提供し、教授する義務を負うという契約関係（在学契約）にある。<br><br>
+            著しい私語をする学生は、その他の学生の学習権を侵害することになる。教員が注意・退席命令を出すことは、大学側の「良好な学習環境」提供義務の履行であり、相当性を欠かない限り権利侵害とはならない。<br><br>
+            <strong>法学の場合、権利救済は結局「金」だ。</strong>
+        </div>
+        <div class="timer-panel">
+            <div style="font-size:0.8rem; color:var(--nerv-orange); margin-bottom:10px;">🚨 講義中断による学生88名への推定損害額 🚨</div>
+            <div id="cost-display">¥ 0.00</div>
+        </div>
+        <div class="calc-basis">
+            <strong>【損害賠償額の算出根拠】</strong><br>
+            ・年額合計 987,000円 × 4年 ＝ <strong>3,948,000円</strong>（約400万円）<br>
+            ・最低卒業単位 124単位 → 1単位単価 約31,838円<br>
+            ・講義1科目（2単位）コスト ＝ <strong>63,677円</strong><br>
+            ・1コマ（15回分）＝ 4,245円<br>
+            ・1分あたりのコスト ＝ <strong>42.45円</strong>（時給換算 2,547円）<br><br>
+            <strong>受講生 88名の場合：42.45円 × 88名 ＝ 3,735.6円 / 1分毎</strong><br>
+            10分の私語で教室全体に与える損害は <strong>37,356円</strong> に達します。<br><br>
+            このコストを考えてなおしゃべりますか？<br>
+            マナーで済んでるうちが華です。<strong>戦争は金がかかるものです。</strong>
+        </div>
+    </div>
+
+    <div id="phase9" class="phase-content">
+        <h2>（６）全体的な要望について</h2>
+        <div class="text-block"><p>改善すべきは改善するように前向きに善処いたします。要望はLMSやLINE等でお寄せください。</p></div>
+    </div>
+</main>
+
+<div class="warning-stripe"></div>
+<footer>&copy; 2026 NER-V / UNIVERSITY OF COMMERCE</footer>
+
+<script>
+    const fullText = "「20XX 年、NHK は国営放送会社：Y として、再編成されることとなった。 同同時に、経営の見直しの一環として、整理解雇（リストラ）が行われた。また、国営放送 Y は、相次ぐ、職員の不祥事を事前に防止し、国民の信頼を勝ち取るためと称して、新規採用者の採用面接時に政治思想等の聞き取りや独自の調査を行うこととした。 北海商科大学４年生である X は、在学中に『NHK をぶっ壊す！！党』を支持していたが、就職活動にあたって、国営放送会社：Y に応募し、最終面接を受ける運びとなった。 最終面接において、国営放送会社：Y から、支持している政党や、過去の政治活動の有無についての圧迫気味の質問があったが、 X はシレッと嘘をつき（虚偽の申告：『ノンポリですわ。N 党なんて支持してませんよ。』）、めでたく合格した。もちろん無事、大学を卒業し、20XX 年４月から晴れて社会人となった。 ところが、20XX 年５月になって、国営放送会社：Y の人事部査察部門に、X が在学中時に SNS で発信した、『NHK をぶっこわ～す！！』をはじめとするメッセージなど、『N 党』支持者であることを合理的に推認させる数々のメッセージが発覚し、これを理由に、X は試用期間満了をもって、正式採用を見送られた。 Xは、これに激怒し、何とか訴訟を起こそうとしているが、残念ながら、在学中に『法社会の基礎』を履修していないため、どうしていいかわからない。 ということで、X から、あなたに対して相談があった。」";
+    const targets = ["新規採用者の採用面接時に政治思想等の聞き取りや独自の調査", "虚偽の申告：『ノンポリですわ。N 党なんて支持してませんよ。』", "X は試用期間満了をもって、正式採用を見送られた"];
+
+    const drillLines = [
+     {text:"国家Yが思想調査を行った", type:"fact"},
+     {text:"虚偽申告をした", type:"fact"},
+     {text:"不採用となった", type:"fact"},
+     {text:"思想信条による不利益は許されるか", type:"issue"},
+     {text:"思想の自由は保障される", type:"rule"},
+     {text:"思想を理由に排除している", type:"app"},
+     {text:"違憲の可能性がある", type:"conclusion"}
+    ];
+
+    let timerInterval, totalCost = 0;
+    let drillCurrent = null;
+    let drillScore = 0;
+    let drillAnswered = 0;
+
+    function showPhase(n) {
+        document.querySelectorAll('.phase-content').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('phase' + n).classList.add('active');
+        document.querySelectorAll('.tab-btn')[n-1].classList.add('active');
+        
+        if (n === 8) startTimer(); else stopTimer();
+        if (n === 4) resetScan();
+        if (n === 5) initDrill();
+
+        if (n === 7) {
+            const overlay = document.getElementById('history-overlay');
+            overlay.style.display = 'flex';
+            setTimeout(() => { overlay.style.display = 'none'; }, 2000);
+        }
+    }
+
+    function startMagiScan() {
+        const btn = document.getElementById('scan-start-btn');
+        btn.disabled = true;
+        const container = document.getElementById('case-text-container');
+        container.innerHTML = "";
+        let i = 0;
+        const interval = setInterval(() => {
+            if (i < fullText.length) {
+                let char = fullText[i];
+                let span = document.createElement('span');
+                span.innerText = char;
+                span.className = "highlight-active";
+                targets.forEach(t => {
+                    const s = fullText.indexOf(t);
+                    if (i >= s && i < s + t.length) span.classList.add("highlight-mark");
+                });
+                container.appendChild(span);
+                if (container.childNodes.length > 1) {
+                    for(let j=0; j < container.childNodes.length - 1; j++) container.childNodes[j].classList.remove('highlight-active');
+                }
+                let cursor = container.querySelector('.cursor');
+                if (cursor) cursor.remove();
+                container.innerHTML += '<span class="cursor">█</span>';
+                i++;
+            } else {
+                clearInterval(interval);
+                setTimeout(showOverride, 800);
+            }
+        }, 25);
+    }
+
+    function showOverride() {
+        document.getElementById('override-layer').style.display = 'flex';
+        setTimeout(() => document.getElementById('card1').classList.add('show'), 600);
+        setTimeout(() => document.getElementById('card2').classList.add('show'), 1800);
+        setTimeout(() => document.getElementById('card3').classList.add('show'), 3000);
+        setTimeout(() => document.getElementById('final-overlay').style.display = 'flex', 4800);
+    }
+
+    function resetScan() {
+        document.getElementById('case-text-container').innerText = fullText;
+        document.getElementById('override-layer').style.display = 'none';
+        document.getElementById('final-overlay').style.display = 'none';
+        document.getElementById('scan-start-btn').disabled = false;
+        document.querySelectorAll('.step-card').forEach(c => c.classList.remove('show'));
+    }
+
+    function initDrill() {
+        const drillTextDiv = document.getElementById("drill-text");
+        drillTextDiv.innerHTML = "";
+        drillScore = 0; drillAnswered = 0;
+        document.getElementById("drill-result").innerText = "";
+        document.getElementById("summaryResult").innerText = "";
+        
+        drillLines.forEach((l, i) => {
+            const div = document.createElement("div");
+            div.className = "line";
+            div.innerText = l.text;
+            div.onclick = () => selectDrillLine(div, i);
+            drillTextDiv.appendChild(div);
+        });
+    }
+
+    function selectDrillLine(el, index) {
+        document.querySelectorAll('.line').forEach(e => e.classList.remove('selected'));
+        el.classList.add('selected');
+        drillCurrent = { el, index };
+        document.getElementById("drill-menu").style.display = "block";
+    }
+
+    function answerDrill(type) {
+        if (!drillCurrent) return;
+        const correct = drillLines[drillCurrent.index].type;
+        if (type === correct) { drillCurrent.el.classList.add('correct'); drillScore++; }
+        else { drillCurrent.el.classList.add('wrong'); }
+        drillCurrent.el.onclick = null;
+        drillAnswered++; drillCurrent = null;
+        document.getElementById("drill-menu").style.display = "none";
+        if (drillAnswered === drillLines.length) {
+            document.getElementById("drill-result").innerText = "ANALYSIS COMPLETE: " + drillScore + " / " + drillLines.length + " CORRECT";
+        }
+    }
+
+    function evaluateSummary() {
+        const text = document.getElementById("summary-input").value;
+        let result = "--- MAGI JUDGMENT ---\n";
+        if (text.includes("思想") && (text.includes("違憲") || text.includes("自由"))) {
+            result += "構造チェック：適合\n";
+        } else {
+            result += "構造チェック：再解析が必要\n";
+        }
+        result += (text.length > 20) ? "論理性：良好\n" : "論理性：不足\n";
+        document.getElementById("summaryResult").innerText = result;
+    }
+
+    function toggleAgenda(id) {
+        const el = document.getElementById(id);
+        el.style.display = (el.style.display === 'block') ? 'none' : 'block';
+    }
+
+    function startTimer() {
+        if(!timerInterval) timerInterval = setInterval(() => {
+            // 42.45円(1人/分) * 88名 = 3735.6円/分 
+            // 1秒あたり = 3735.6 / 60 = 62.26円
+            totalCost += 62.26;
+            document.getElementById('cost-display').innerText = "¥ " + totalCost.toLocaleString(undefined, {minimumFractionDigits: 2});
+        }, 1000);
+    }
+    function stopTimer() { clearInterval(timerInterval); timerInterval = null; }
+
+    window.onload = () => { document.getElementById('case-text-container').innerText = fullText; };
+</script>
+
+</body>
+</html>
